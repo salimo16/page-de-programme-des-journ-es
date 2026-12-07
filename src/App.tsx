@@ -9,7 +9,7 @@ function App() {
     <div className="app-container">
       <header className="header">
         <div className="header-content">
-          <img src="/assets/logo-ang.png" alt="Logo Agence nationale des greffes" className="logo" />
+          <img src="/logo-ang.png" alt="Logo Agence nationale des greffes" className="logo" />
           <h1 className="agency-name">Agence nationale des greffes</h1>
         </div>
       </header>
