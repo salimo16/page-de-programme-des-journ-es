@@ -9,7 +9,13 @@ function Admin() {
 
     if (sauvegarde) {
       try {
-        return JSON.parse(sauvegarde) as Programme
+        const donnees = JSON.parse(sauvegarde) as Partial<Programme>
+        return {
+          ...programmeInitial,
+          ...donnees,
+          motDirecteurGeneral: donnees.motDirecteurGeneral ?? programmeInitial.motDirecteurGeneral,
+          motChefDepartementMedical: donnees.motChefDepartementMedical ?? programmeInitial.motChefDepartementMedical
+        }
       } catch {
         return programmeInitial
       }
@@ -27,8 +33,12 @@ const [titreIntervention, setTitreIntervention] = useState('')
 const [nomIntervenant, setNomIntervenant] = useState('')
 const [fonctionIntervenant, setFonctionIntervenant] = useState('')
 const [photoIntervenant, setPhotoIntervenant] = useState('')
-
-  const modifier = (
+const [nomCoordinateur, setNomCoordinateur] = useState('')
+const [prenomCoordinateur, setPrenomCoordinateur] = useState('')
+const [atelierCoordinateur, setAtelierCoordinateur] = useState('')
+const [photoCoordinateur, setPhotoCoordinateur] = useState('')
+const [coordinateurEdition, setCoordinateurEdition] = useState<number | null>(null)
+	const modifier = (
     champ: 'titreJournee' | 'date' | 'theme',
     valeur: string
   ) => {
@@ -100,7 +110,64 @@ const [photoIntervenant, setPhotoIntervenant] = useState('')
 
     setProgramme({ ...programme, objectifs })
   }
-const ajouterIntervention = () => {
+  const modifierCoordinateur = (id: number) => {
+    const coordinateur = programme.coordinateursAtelier?.find(c => c.id === id)
+    if (!coordinateur) return
+
+    setCoordinateurEdition(id)
+    setNomCoordinateur(coordinateur.nom)
+    setPrenomCoordinateur(coordinateur.prenom)
+    setAtelierCoordinateur(coordinateur.atelier)
+    setPhotoCoordinateur(coordinateur.photo)
+  }
+
+  const supprimerCoordinateur = (id: number) => {
+    if (!confirm('Voulez-vous vraiment supprimer ce coordinateur ?')) return
+
+    setProgramme({
+      ...programme,
+      coordinateursAtelier: (programme.coordinateursAtelier ?? []).filter(c => c.id !== id)
+    })
+
+    if (coordinateurEdition === id) {
+      setCoordinateurEdition(null)
+      setNomCoordinateur('')
+      setPrenomCoordinateur('')
+      setAtelierCoordinateur('')
+      setPhotoCoordinateur('')
+    }
+  }
+	const ajouterCoordinateur = () => {
+  if (!nomCoordinateur.trim() || !prenomCoordinateur.trim() || !atelierCoordinateur.trim()) {
+    alert('Veuillez renseigner le nom, le prénom et l’atelier.')
+    return
+  }
+
+  const nouveauCoordinateur = {
+    id: coordinateurEdition ?? Date.now(),
+    nom: nomCoordinateur.trim(),
+    prenom: prenomCoordinateur.trim(),
+    atelier: atelierCoordinateur.trim(),
+    photo: photoCoordinateur
+  }
+
+  setProgramme({
+    ...programme,
+    coordinateursAtelier: coordinateurEdition !== null
+      ? (programme.coordinateursAtelier ?? []).map(c =>
+          c.id === coordinateurEdition ? nouveauCoordinateur : c
+        )
+      : [...(programme.coordinateursAtelier ?? []), nouveauCoordinateur]
+  })
+
+  setNomCoordinateur('')
+  setPrenomCoordinateur('')
+  setAtelierCoordinateur('')
+  setPhotoCoordinateur('')
+  setCoordinateurEdition(null)
+
+}
+	const ajouterIntervention = () => {
   if (!horaireIntervention.trim() || !titreIntervention.trim()) {
     alert('Veuillez renseigner l’horaire et le titre.')
     return
@@ -254,7 +321,13 @@ const choisirPhotoIntervenant = (event: ChangeEvent<HTMLInputElement>) => {
         <button onClick={() => setOnglet('programme')}>
           Programme
         </button>
-      </nav>
+        <button onClick={() => setOnglet('messages') }>
+          Messages officiels
+        </button>
+        <button onClick={() => setOnglet('coordinateurs')}>
+         Coordinateurs des ateliers
+        </button>
+			</nav>
 
       <main className="admin-content">
         {onglet === 'general' && (
@@ -494,7 +567,111 @@ const choisirPhotoIntervenant = (event: ChangeEvent<HTMLInputElement>) => {
     </button>
   </section>
 )}
-      </main>
+        {onglet === 'messages' && (
+          <section>
+            <h2>Messages officiels</h2>
+            <div className='message-form'>
+              <h3>Le mot du Directeur général de l'ANG</h3>
+              <label>Texte du message</label>
+              <textarea rows={8} value={programme.motDirecteurGeneral.texte} onChange={(e) => setProgramme({ ...programme, motDirecteurGeneral: { ...programme.motDirecteurGeneral, texte: e.target.value } })} />
+              <label>Photo du Directeur général</label>
+              <input type='file' accept='image/*' onChange={(e) => { const fichier = e.target.files?.[0]; if (!fichier) return; const lecteur = new FileReader(); lecteur.onload = () => setProgramme(prev => ({ ...prev, motDirecteurGeneral: { ...prev.motDirecteurGeneral, photo: String(lecteur.result) } })); lecteur.readAsDataURL(fichier) }} />
+              {programme.motDirecteurGeneral.photo && <img src={programme.motDirecteurGeneral.photo} alt='Photo du Directeur général' style={{ maxWidth: '180px', marginTop: '10px' }} />}
+            </div>
+            <div className='message-form'>
+              <h3>Le mot du Chef du département médical de l'ANG</h3>
+              <label>Texte du message</label>
+              <textarea rows={8} value={programme.motChefDepartementMedical.texte} onChange={(e) => setProgramme({ ...programme, motChefDepartementMedical: { ...programme.motChefDepartementMedical, texte: e.target.value } })} />
+              <label>Photo du Chef du département médical</label>
+              <input type='file' accept='image/*' onChange={(e) => { const fichier = e.target.files?.[0]; if (!fichier) return; const lecteur = new FileReader(); lecteur.onload = () => setProgramme(prev => ({ ...prev, motChefDepartementMedical: { ...prev.motChefDepartementMedical, photo: String(lecteur.result) } })); lecteur.readAsDataURL(fichier) }} />
+              {programme.motChefDepartementMedical.photo && <img src={programme.motChefDepartementMedical.photo} alt='Photo du Chef du département médical' style={{ maxWidth: '180px', marginTop: '10px' }} />}
+            </div>
+            <button onClick={enregistrer}>Enregistrer les messages officiels</button>
+          </section>
+        )}
+        {onglet === 'coordinateurs' && (
+          <section>
+            <h2>Coordinateurs des ateliers</h2>
+
+            <label>Nom</label>
+            <input
+              type="text"
+              value={nomCoordinateur}
+              onChange={(e) => setNomCoordinateur(e.target.value)}
+              placeholder="Nom"
+            />
+
+            <label>Prénom</label>
+            <input
+              type="text"
+              value={prenomCoordinateur}
+              onChange={(e) => setPrenomCoordinateur(e.target.value)}
+              placeholder="Prénom"
+            />
+
+            <label>Atelier coordonné</label>
+            <input
+              type="text"
+              value={atelierCoordinateur}
+              onChange={(e) => setAtelierCoordinateur(e.target.value)}
+              placeholder="Intitulé de l'atelier"
+            />
+
+            <label>Photo du coordinateur</label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const fichier = e.target.files?.[0]
+                if (!fichier) return
+                const lecteur = new FileReader()
+                lecteur.onload = () => setPhotoCoordinateur(String(lecteur.result))
+                lecteur.readAsDataURL(fichier)
+              }}
+            />
+
+            {photoCoordinateur && (
+              <img
+                src={photoCoordinateur}
+                alt="Aperçu du coordinateur"
+                style={{ width: '100px', height: '100px', objectFit: 'cover', borderRadius: '50%' }}
+              />
+            )}
+
+            <button onClick={ajouterCoordinateur}>
+              Ajouter le coordinateur
+            </button>
+
+            <button onClick={enregistrer}>
+              Enregistrer les coordinateurs
+            </button>
+            <h3>Liste des coordinateurs</h3>
+
+            {(programme.coordinateursAtelier ?? []).map((coordinateur) => (
+              <div key={coordinateur.id} style={{ border: '1px solid #ddd', padding: '15px', marginBottom: '10px', borderRadius: '8px' }}>
+                {coordinateur.photo && (
+                  <img
+                    src={coordinateur.photo}
+                    alt={coordinateur.prenom + ' ' + coordinateur.nom}
+                    style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '50%' }}
+                  />
+                )}
+
+                <p><strong>{coordinateur.prenom} {coordinateur.nom}</strong></p>
+                <p>{coordinateur.atelier}</p>
+
+                <button onClick={() => modifierCoordinateur(coordinateur.id)}>
+                  Modifier
+                </button>
+
+                <button onClick={() => supprimerCoordinateur(coordinateur.id)}>
+                  Supprimer
+                </button>
+              </div>
+            ))}
+					</section>
+        )}
+			</main>
     </div>
   )
 }

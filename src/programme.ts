@@ -12,13 +12,28 @@ export type Intervention = {
   intervenants: Intervenant[]
 }
 
+export type MessageInstitutionnel = {
+  texte: string
+  photo: string
+}
+export type CoordinateurAtelier = {
+  id: number
+  nom: string
+  prenom: string
+  atelier: string
+  photo: string
+}
+
 export type Programme = {
   titreJournee: string
   date: string
   theme: string
   imageFond: string
+  motDirecteurGeneral: MessageInstitutionnel
+  motChefDepartementMedical: MessageInstitutionnel
   objectifs: string[]
   interventions: Intervention[]
+  coordinateursAtelier: CoordinateurAtelier[]
 }
 
 export const programmeInitial: Programme = {
@@ -26,6 +41,9 @@ export const programmeInitial: Programme = {
   date: "17 Décembre 2026",
   theme: "L'importance de la vaccination après une greffe rénale",
   imageFond: "",
+  motDirecteurGeneral: { texte: "", photo: "" },
+  motChefDepartementMedical: { texte: "", photo: "" },
+coordinateursAtelier: [],
 
   objectifs: [
     "Sensibiliser à l'importance cruciale de la vaccination chez les patients transplantés rénaux.",
