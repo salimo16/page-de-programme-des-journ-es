@@ -1,44 +1,93 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react' 
 import Admin from './Admin'
 import { programmeInitial, type Programme } from './programme'
 import './App.css'
+import { supabase } from './lib/supabase'
+import { chargerProgramme } from './lib/programmeService'
 
 function App() {
-  const [programme] = useState<Programme>(() => {
-    const sauvegarde = localStorage.getItem('programmeANG')
+  const [programme, setProgramme] = useState<Programme>(programmeInitial)
 
-    if (sauvegarde) {
-      try {
-        return { ...programmeInitial, ...JSON.parse(sauvegarde) }
-      } catch {
-        return programmeInitial
-      }
-    }
+useEffect(() => {
+  chargerProgramme()
+    .then(setProgramme)
+    .catch((error) => {
+      console.error('Erreur chargement Supabase :', error)
+    })
+}, [])
 
-    return programmeInitial
-  })
   const [adminConnecte, setAdminConnecte] = useState(
     () => sessionStorage.getItem('angAdminConnecte') === 'true'
   )
   const [identifiant, setIdentifiant] = useState('')
   const [motDePasse, setMotDePasse] = useState('')
   const [erreurConnexion, setErreurConnexion] = useState('')
-  if (window.location.pathname === '/admin') {
+	const [inscriptionValidee, setInscriptionValidee] = useState(false)
+const [nom, setNom] = useState('')
+const [prenom, setPrenom] = useState('')
+const [telephone, setTelephone] = useState('')
+const [etablissement, setEtablissement] = useState('')
+const [grade, setGrade] = useState('')
+const [specialite, setSpecialite] = useState('')
+const [email, setEmail] = useState('')
+const [messageInscription, setMessageInscription] = useState('')
+const [inscriptionEnCours, setInscriptionEnCours] = useState(false)
+const inscrireParticipant = async (e: React.FormEvent) => {
+  e.preventDefault()
+  setInscriptionEnCours(true)
+setMessageInscription(`L’Agence Nationale des Greffes vous souhaite la bienvenue, Monsieur ${nom.trim().toUpperCase()}.`)
+  
+
+  try {
+    const { error } = await supabase
+      .from('attendees')
+      .insert([{
+        name: nom.trim(),
+        first_name: prenom.trim(),
+        phone: telephone.trim(),
+        establishment: etablissement.trim(),
+grade: grade.trim(),
+specialty: specialite.trim(),
+email: email.trim() || null
+      }])
+
+    if (error) {
+      if (error.code === '23505') {
+        setMessageInscription('Ce numéro de téléphone est déjà inscrit.')
+      } else {
+        setMessageInscription("Erreur lors de l'inscription. Veuillez réessayer.")
+        console.error(error)
+      }
+      return
+    }
+
+    setInscriptionValidee(true)
+    setMessageInscription(`L’Agence Nationale des Greffes vous souhaite la bienvenue, Monsieur ${nom.trim().toUpperCase()}.`)
+  } finally {
+    setInscriptionEnCours(false)
+  }
+}
+	if (window.location.pathname === '/admin') {
     if (adminConnecte) {
       return <Admin />
     }
-
     return (
       <div className="admin-login">
         <h2>Administration ANG</h2>
-        <form onSubmit={(e) => {
+        <form onSubmit={async (e) => {
           e.preventDefault()
-          if (identifiant === 'admin' && motDePasse === 'ANG2026') {
-            sessionStorage.setItem('angAdminConnecte', 'true')
+
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: identifiant,
+            password: motDePasse
+          })
+
+          if (error || data.user?.id !== 'a3d5daf4-9c1a-4b09-bcc6-cef233396b0c') {
+            await supabase.auth.signOut()
+            setErreurConnexion('Identifiants incorrects ou accès non autorisé.')
+          } else {
             setAdminConnecte(true)
             setErreurConnexion('')
-          } else {
-            setErreurConnexion('Identifiant ou mot de passe incorrect.')
           }
         }}>
           <input
@@ -59,15 +108,95 @@ function App() {
       </div>
     )
   }
-
+   
+  
+    if (!inscriptionValidee) {
   return (
+    <div style={{
+      minHeight: '100vh',
+      background: '#F8F8F8',
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: '25px'
+    }}>
+      <form
+        onSubmit={inscrireParticipant}
+        style={{
+          background: '#FFFFFF',
+          padding: '30px',
+          borderRadius: '14px',
+          width: '100%',
+          maxWidth: '480px',
+          boxShadow: '0 3px 15px rgba(0,0,0,0.10)'
+        }}
+      >
+        <img
+          src="https://dblyzlslakttmguuhupa.supabase.co/storage/v1/object/public/ang-photos/logo-ang.png"
+          alt="Logo ANG"
+          style={{ width: '100px', display: 'block', margin: '0 auto 20px' }}
+        />
+
+        <h2 style={{ color: '#2A6273', textAlign: 'center' }}>
+          Inscription à la Journée scientifique de l'ANG
+        </h2>
+
+        <input required placeholder="Nom *" value={nom} onChange={e => setNom(e.target.value)} />
+        <input required placeholder="Prénom *" value={prenom} onChange={e => setPrenom(e.target.value)} />
+        <input required type="tel" placeholder="Numéro de téléphone *" value={telephone} onChange={e => setTelephone(e.target.value)} />
+        <input required placeholder="Établissement *" value={etablissement} onChange={e => setEtablissement(e.target.value)} />
+        <input required placeholder="Grade *" value={grade} onChange={e => setGrade(e.target.value)} />
+				<input required placeholder="Spécialité *" value={specialite} onChange={e => setSpecialite(e.target.value)} />
+        <input type="email" placeholder="Adresse e-mail (facultative)" value={email} onChange={e => setEmail(e.target.value)} />
+
+        {messageInscription && (
+          <p style={{ color: '#c0392b' }}>{messageInscription}</p>
+        )}
+
+        <button
+          type="submit"
+          disabled={inscriptionEnCours}
+          style={{
+            width: '100%',
+            padding: '14px',
+            marginTop: '15px',
+            background: '#2A6273',
+            color: '#FFFFFF',
+            border: 'none',
+            borderRadius: '8px',
+            cursor: 'pointer'
+          }}
+        >
+          {inscriptionEnCours ? 'Inscription en cours...' : "Valider mon inscription"}
+        </button>
+      </form>
+    </div>
+  )
+}
+    return (
     <div className="app-container">
       <header className="header">
         <div className="header-content">
-          <img src="/assets/logo-ang.png" alt="Logo Agence nationale des greffes" className="logo" />
+          <img src="https://dblyzlslakttmguuhupa.supabase.co/storage/v1/object/public/ang-photos/logo-ang.png" alt="Logo Agence nationale des greffes" className="logo" />
           <h1 className="agency-name">Agence nationale des greffes</h1>
         </div>
-      </header>
+          </header>
+
+      {inscriptionValidee && (
+        <div style={{
+          background: '#E8F5E9',
+          color: '#256B35',
+          padding: '18px 20px',
+          margin: '20px auto',
+          maxWidth: '900px',
+          borderRadius: '10px',
+          textAlign: 'center',
+          fontWeight: '600'
+        }}>
+          <span style={{ color: '#28A745', marginRight: '8px', fontSize: '20px' }}>●</span>
+          {messageInscription}
+        </div>
+      )}
 
       <main>
         <section
@@ -102,6 +231,17 @@ style={programme.imageFond ? {
             </div>
           </section>
         )}
+				{programme.motPresidentConseilScientifique && (programme.motPresidentConseilScientifique.texte || programme.motPresidentConseilScientifique.photo) && (
+  <section className='message-section'>
+    <div className='section-content'>
+      <h2 className='section-title'>Le mot du Président du Conseil scientifique</h2>
+      <div className='message-card'>
+        {programme.motPresidentConseilScientifique.photo && <img src={programme.motPresidentConseilScientifique.photo} alt='Président du Conseil scientifique' className='message-photo' />}
+        {programme.motPresidentConseilScientifique.texte && <p className='message-text'>{programme.motPresidentConseilScientifique.texte}</p>}
+      </div>
+    </div>
+  </section>
+)}
         {programme.motChefDepartementMedical && (programme.motChefDepartementMedical.texte || programme.motChefDepartementMedical.photo) && (
           <section className='message-section'>
             <div className='section-content'>

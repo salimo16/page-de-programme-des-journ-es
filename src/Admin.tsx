@@ -1,30 +1,57 @@
-import { useState, type ChangeEvent } from 'react'
+import { useState, useEffect, type ChangeEvent } from 'react'
 import { programmeInitial, type Programme } from './programme'
+import { chargerProgramme, sauvegarderProgramme } from './lib/programmeService'
+import { supabase } from './lib/supabase'
 
 function Admin() {
   const [onglet, setOnglet] = useState('general')
+  const [programme, setProgramme] = useState<Programme>(programmeInitial)
+  const [chargement, setChargement] = useState(true)
+  const [erreur, setErreur] = useState('')
+  const [participants, setParticipants] = useState<any[]>([])
+  const [chargementParticipants, setChargementParticipants] = useState(false)
+  const [erreurParticipants, setErreurParticipants] = useState('')
+  useEffect(() => {
+    chargerProgramme()
+      .then(setProgramme)
+      .catch((error) => {
+        console.error(error)
+        setErreur('Impossible de charger le programme depuis Supabase.')
+      })
+      .finally(() => setChargement(false))
+  }, [])
+useEffect(() => {
+  if (onglet !== 'participants') return
 
-  const [programme, setProgramme] = useState<Programme>(() => {
-    const sauvegarde = localStorage.getItem('programmeANG')
+  const chargerParticipants = async () => {
+    setChargementParticipants(true)
+    setErreurParticipants('')
 
-    if (sauvegarde) {
-      try {
-        const donnees = JSON.parse(sauvegarde) as Partial<Programme>
-        return {
-          ...programmeInitial,
-          ...donnees,
-          motDirecteurGeneral: donnees.motDirecteurGeneral ?? programmeInitial.motDirecteurGeneral,
-          motChefDepartementMedical: donnees.motChefDepartementMedical ?? programmeInitial.motChefDepartementMedical
-        }
-      } catch {
-        return programmeInitial
+    try {
+      const { data, error } = await supabase
+        .from('attendees')
+        .select('name, first_name, grade, specialty, establishment, phone, email, registered_at')
+        .order('registered_at', { ascending: true })
+
+      if (error) {
+        console.error(error)
+        setErreurParticipants('Impossible de charger la liste des participants.')
+      } else {
+        setParticipants(data ?? [])
       }
+    } catch (error) {
+      console.error(error)
+      setErreurParticipants('Erreur de connexion à Supabase.')
+    } finally {
+      setChargementParticipants(false)
     }
+  }
 
-    return programmeInitial
-  })
+  chargerParticipants()
+}, [onglet])
 
-  const [nouvelObjectif, setNouvelObjectif] = useState('')
+ 
+	const [nouvelObjectif, setNouvelObjectif] = useState('')
   const [indexEdition, setIndexEdition] = useState<number | null>(null)
   const [texteEdition, setTexteEdition] = useState('')
 	const [interventionEdition, setInterventionEdition] = useState<number | null>(null)
@@ -299,11 +326,17 @@ const choisirPhotoIntervenant = (event: ChangeEvent<HTMLInputElement>) => {
 
   lecteur.readAsDataURL(fichier)
 }
-  const enregistrer = () => {
-    localStorage.setItem('programmeANG', JSON.stringify(programme))
-    alert('Modifications enregistrées avec succès !')
+    const enregistrer = async () => {
+    try {
+      await sauvegarderProgramme(programme)
+      alert('Modifications enregistrées avec succès !')
+    } catch (error) {
+      console.error(error)
+      alert("Erreur lors de l'enregistrement dans Supabase.")
+    }
   }
-
+  if (chargement) return <div>Chargement...</div>
+  if (erreur) return <div>{erreur}</div>
   return (
     <div className="admin-container">
       <header className="admin-header">
@@ -311,23 +344,26 @@ const choisirPhotoIntervenant = (event: ChangeEvent<HTMLInputElement>) => {
         <p>Agence nationale des greffes</p>
       </header>
 
-      <nav className="admin-nav">
-        <button onClick={() => setOnglet('general')}>
-          Informations générales
-        </button>
-        <button onClick={() => setOnglet('objectifs')}>
-          Objectifs
-        </button>
-        <button onClick={() => setOnglet('programme')}>
-          Programme
-        </button>
-        <button onClick={() => setOnglet('messages') }>
-          Messages officiels
-        </button>
-        <button onClick={() => setOnglet('coordinateurs')}>
-         Coordinateurs des ateliers
-        </button>
-			</nav>
+   <nav className="admin-nav">
+  <button onClick={() => setOnglet('general')}>
+    Informations générales
+  </button>
+  <button onClick={() => setOnglet('objectifs')}>
+    Objectifs
+  </button>
+  <button onClick={() => setOnglet('programme')}>
+    Programme
+  </button>
+  <button onClick={() => setOnglet('messages')}>
+    Messages officiels
+  </button>
+  <button onClick={() => setOnglet('coordinateurs')}>
+    Coordinateurs des ateliers
+  </button>
+  <button onClick={() => setOnglet('participants')}>
+    Liste des participants
+  </button>
+</nav>
 
       <main className="admin-content">
         {onglet === 'general' && (
@@ -578,6 +614,46 @@ const choisirPhotoIntervenant = (event: ChangeEvent<HTMLInputElement>) => {
               <input type='file' accept='image/*' onChange={(e) => { const fichier = e.target.files?.[0]; if (!fichier) return; const lecteur = new FileReader(); lecteur.onload = () => setProgramme(prev => ({ ...prev, motDirecteurGeneral: { ...prev.motDirecteurGeneral, photo: String(lecteur.result) } })); lecteur.readAsDataURL(fichier) }} />
               {programme.motDirecteurGeneral.photo && <img src={programme.motDirecteurGeneral.photo} alt='Photo du Directeur général' style={{ maxWidth: '180px', marginTop: '10px' }} />}
             </div>
+						<div className='message-form'>
+  <h3>Le mot du Président du Conseil scientifique</h3>
+  <label>Texte du message</label>
+  <textarea
+    rows={8}
+    value={programme.motPresidentConseilScientifique.texte}
+    onChange={(e) => setProgramme({
+      ...programme,
+      motPresidentConseilScientifique: {
+        ...programme.motPresidentConseilScientifique,
+        texte: e.target.value
+      }
+    })}
+  />
+  <label>Photo du Président du Conseil scientifique</label>
+  <input
+    type='file'
+    accept='image/*'
+    onChange={(e) => {
+      const fichier = e.target.files?.[0]
+      if (!fichier) return
+      const lecteur = new FileReader()
+      lecteur.onload = () => setProgramme(prev => ({
+        ...prev,
+        motPresidentConseilScientifique: {
+          ...prev.motPresidentConseilScientifique,
+          photo: String(lecteur.result)
+        }
+      }))
+      lecteur.readAsDataURL(fichier)
+    }}
+  />
+  {programme.motPresidentConseilScientifique.photo && (
+    <img
+      src={programme.motPresidentConseilScientifique.photo}
+      alt='Photo du Président du Conseil scientifique'
+      style={{ maxWidth: '180px', marginTop: '10px' }}
+    />
+  )}
+</div>
             <div className='message-form'>
               <h3>Le mot du Chef du département médical de l'ANG</h3>
               <label>Texte du message</label>
@@ -671,6 +747,138 @@ const choisirPhotoIntervenant = (event: ChangeEvent<HTMLInputElement>) => {
             ))}
 					</section>
         )}
+
+{onglet === 'participants' && (
+  <section>
+    <style>{`
+      @media print {
+        @page {
+          size: A4 landscape;
+          margin: 12mm;
+        }
+
+        body * {
+          visibility: hidden !important;
+        }
+
+        .print-area,
+        .print-area * {
+          visibility: visible !important;
+        }
+
+        .print-area {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 100%;
+          color: #222;
+          background: white;
+          font-family: Arial, sans-serif;
+        }
+
+        .print-area table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 10pt;
+        }
+
+        .print-area th,
+        .print-area td {
+          border: 1px solid #777;
+          padding: 7px;
+          text-align: left;
+        }
+
+        .print-area th {
+          background: #e8f3f3 !important;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+
+        .print-area tr {
+          break-inside: avoid;
+        }
+
+        .print-area thead {
+          display: table-header-group;
+        }
+      }
+    `}</style>
+
+    <h2>Liste des participants</h2>
+
+    {chargementParticipants && <p>Chargement des participants...</p>}
+    {erreurParticipants && <p>{erreurParticipants}</p>}
+
+    {!chargementParticipants && !erreurParticipants && (
+      <>
+        <p>Nombre total de participants : {participants.length}</p>
+
+        <button
+          onClick={() => window.print()}
+          disabled={participants.length === 0}
+        >
+          Imprimer toute la liste
+        </button>
+
+        <div className="print-area">
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '25px',
+            marginBottom: '20px'
+          }}>
+            <img
+              src="https://dblyzlslakttmguuhupa.supabase.co/storage/v1/object/public/ang-photos/logo-ang.png"
+              alt="Logo ANG"
+              style={{ width: '90px', height: '90px', objectFit: 'contain' }}
+            />
+            <div style={{ textAlign: 'center' }}>
+              <h2>AGENCE NATIONALE DES GREFFES</h2>
+              <h3>Journée scientifique de l'ANG</h3>
+              <p>17 décembre 2026</p>
+            </div>
+          </div>
+
+          <h3 style={{ textAlign: 'center', marginBottom: '20px' }}>
+            LISTE DES PARTICIPANTS INSCRITS
+          </h3>
+
+          <p>Nombre total de participants : {participants.length}</p>
+
+          <table>
+            <thead>
+              <tr>
+                <th>N°</th>
+                <th>Nom</th>
+                <th>Prénom</th>
+                <th>Établissement</th>
+                <th>Grade</th>
+								<th>Spécialité</th>
+                <th>Téléphone</th>
+              </tr>
+            </thead>
+            <tbody>
+              {participants.map((participant, index) => (
+                <tr key={index}>
+                  <td>{index + 1}</td>
+                  <td>{participant.name}</td>
+                  <td>{participant.first_name}</td>
+                  <td>{participant.establishment}</td>
+                  <td>{participant.grade}</td>
+                  <td>{participant.specialty}</td>
+                  <td>{participant.phone}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )}
+  </section>
+)}
+
 			</main>
     </div>
   )

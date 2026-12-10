@@ -31,6 +31,7 @@ export type Programme = {
   imageFond: string
   motDirecteurGeneral: MessageInstitutionnel
   motChefDepartementMedical: MessageInstitutionnel
+	motPresidentConseilScientifique: MessageInstitutionnel
   objectifs: string[]
   interventions: Intervention[]
   coordinateursAtelier: CoordinateurAtelier[]
@@ -43,6 +44,7 @@ export const programmeInitial: Programme = {
   imageFond: "",
   motDirecteurGeneral: { texte: "", photo: "" },
   motChefDepartementMedical: { texte: "", photo: "" },
+	motPresidentConseilScientifique: { texte: "", photo: "" },
 coordinateursAtelier: [],
 
   objectifs: [
