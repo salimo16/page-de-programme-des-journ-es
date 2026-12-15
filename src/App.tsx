@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react'
 import Admin from './Admin'
 import { programmeInitial, type Programme } from './programme'
@@ -26,6 +25,7 @@ function App() {
   const [inscriptionValidee, setInscriptionValidee] = useState(false)
   const [choixInscription, setChoixInscription] = useState(false)
   const [confirmationDejaInscrit, setConfirmationDejaInscrit] = useState(false)
+  const [civilite, setCivilite] = useState<'Monsieur' | 'Madame'>('Monsieur')
   const [nom, setNom] = useState('')
   const [prenom, setPrenom] = useState('')
   const [telephone, setTelephone] = useState('')
@@ -39,12 +39,16 @@ function App() {
   const inscrireParticipant = async (e: React.FormEvent) => {
     e.preventDefault()
     setInscriptionEnCours(true)
-    setMessageInscription(`L’Agence Nationale des Greffes vous souhaite la bienvenue, Monsieur ${nom.trim().toUpperCase()}.`)
+
+    setMessageInscription(
+      `L’Agence Nationale des Greffes vous souhaite la bienvenue, ${civilite} ${nom.trim().toUpperCase()}.`
+    )
 
     try {
       const { error } = await supabase
         .from('attendees')
         .insert([{
+          civilite: civilite,
           name: nom.trim(),
           first_name: prenom.trim(),
           phone: telephone.trim(),
@@ -65,7 +69,9 @@ function App() {
       }
 
       setInscriptionValidee(true)
-      setMessageInscription(`L’Agence Nationale des Greffes vous souhaite la bienvenue, Monsieur ${nom.trim().toUpperCase()}.`)
+      setMessageInscription(
+        `L’Agence Nationale des Greffes vous souhaite la bienvenue, ${civilite} ${nom.trim().toUpperCase()}.`
+      )
     } finally {
       setInscriptionEnCours(false)
     }
@@ -214,7 +220,10 @@ function App() {
             </p>
 
             <button
-              onClick={() => setInscriptionValidee(true)}
+              onClick={() => {
+                setMessageInscription('Bienvenue à la Journée scientifique de l’ANG.')
+                setInscriptionValidee(true)
+              }}
               style={{
                 width: '100%',
                 padding: '14px',
@@ -278,6 +287,50 @@ function App() {
           <h2 style={{ color: '#2A6273', textAlign: 'center' }}>
             Inscription à la Journée scientifique de l'ANG
           </h2>
+
+          <div style={{ marginBottom: '18px' }}>
+            <label style={{
+              display: 'block',
+              marginBottom: '10px',
+              fontWeight: '600'
+            }}>
+              Civilité *
+            </label>
+
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => setCivilite('Monsieur')}
+                style={{
+                  flex: 1,
+                  padding: '12px',
+                  background: civilite === 'Monsieur' ? '#2A6273' : '#EEEEEE',
+                  color: civilite === 'Monsieur' ? '#FFFFFF' : '#333333',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer'
+                }}
+              >
+                Monsieur
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCivilite('Madame')}
+                style={{
+                  flex: 1,
+                  padding: '12px',
+                  background: civilite === 'Madame' ? '#2A6273' : '#EEEEEE',
+                  color: civilite === 'Madame' ? '#FFFFFF' : '#333333',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer'
+                }}
+              >
+                Madame
+              </button>
+            </div>
+          </div>
 
           <input required placeholder="Nom *" value={nom} onChange={e => setNom(e.target.value)} />
           <input required placeholder="Prénom *" value={prenom} onChange={e => setPrenom(e.target.value)} />
